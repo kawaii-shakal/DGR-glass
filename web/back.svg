@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+<defs>
+ <linearGradient id="glass">
+  <stop stop-color="#ffcaea"/><stop offset=".12" stop-color="#b35084"/>
+  <stop offset=".28" stop-color="#612044" stop-opacity=".91"/><stop offset=".7" stop-color="#380e32" stop-opacity=".91"/>
+  <stop offset=".91" stop-color="#883768"/><stop offset="1" stop-color="#ffd9ed"/>
+ </linearGradient>
+</defs>
+<path d="M118 106L156 342Q159 361 240 361T324 342L362 106Z" fill="url(#glass)" stroke="#290d27" stroke-width="10"/>
+<path d="M118 106L156 342Q159 361 240 361T324 342L362 106" fill="none" stroke="#ffaada" stroke-width="4"/>
+</svg>

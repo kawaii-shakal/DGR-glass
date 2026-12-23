@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+<defs>
+ <path id="star" d="M0 -21 Q2 -3 12 0 Q2 3 0 21 Q-2 3 -12 0 Q-2 -3 0 -21" fill="#fff7ff" stroke="#6c174b" stroke-width="2"/>
+</defs>
+<path d="M152 129L180 135 198 317 181 313Z M312 128L327 126 299 313 293 315Z" fill="#fff" opacity=".16"/>
+<path d="M162 322Q240 344 318 322L313 342Q240 361 167 342Z" fill="#fe99ce" opacity=".58"/>
+<path d="M172 330L202 336 227 349 187 342Z M310 329L286 336 269 346 306 340Z" fill="#ffe5f1"/>
+<ellipse cx="240" cy="106" rx="122" ry="17" fill="#661940" fill-opacity=".8" stroke="#290d27" stroke-width="10"/>
+<ellipse cx="240" cy="106" rx="122" ry="17" fill="none" stroke="#ffd9ef" stroke-width="5"/>
+<path fill="#fffaff" opacity=".86" d="M130 122L146 126 162 239 154 230Z M157 247L164 255 171 300 165 292Z M338 125L350 122 319 292Z"/>
+<path d="M311 171h17M308 196h15M302 221h17M300 246h14M293 271h17" stroke="#fff0fb" stroke-width="3" stroke-linecap="round"/>
+<use href="#star" x="139" y="116"/><use href="#star" x="366" y="177"/>
+</svg>

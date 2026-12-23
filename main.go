@@ -113,6 +113,39 @@ func writeFile(path string, data []byte) error {
 	return os.Rename(path+".tmp", path)
 }
 
+func serveSkin(mux *http.ServeMux, dir string) {
+	allowed := regexp.MustCompile(`^((back|front|mask)\.(png|svg)|fire-[0-9]{3}\.png)$`)
+	files := []string{}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		log.Print(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.Type().IsRegular() || !allowed.MatchString(name) {
+			continue
+		}
+		files = append(files, name)
+		mux.HandleFunc("GET /skin/"+name, func(w http.ResponseWriter, r *http.Request) {
+			f, err := os.OpenInRoot(dir, name)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer f.Close()
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			http.ServeContent(w, r, name, time.Time{}, f)
+		})
+	}
+	mux.HandleFunc("GET /skin", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(files)
+	})
+}
+
 func handler(path string, g Goal) http.Handler {
 	var mu sync.Mutex
 	const disconnected = "DonationAlerts не подключён"
@@ -187,6 +220,8 @@ func handler(path string, g Goal) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(pages))
 	exe, _ := os.Executable()
+	serveSkin(mux, filepath.Join(filepath.Dir(exe), "skin"))
+	started := time.Now().UnixMilli()
 	mux.HandleFunc("GET /theme.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
@@ -205,8 +240,9 @@ func handler(path string, g Goal) http.Handler {
 		g.expire(time.Now().UnixMilli())
 		json.NewEncoder(w).Encode(struct {
 			Goal
-			Status string
-		}{g, status})
+			Status  string
+			Started int64
+		}{g, status, started})
 	})
 	mux.HandleFunc("POST /", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 8192)

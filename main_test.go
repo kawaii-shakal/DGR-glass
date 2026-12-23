@@ -197,3 +197,29 @@ func TestSocket(t *testing.T) {
 		t.Fatal(g)
 	}
 }
+
+func TestSkinFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"back.svg", "mask.png", "fire-010.png", "fire-002.png", "private.token", "other.svg", "fire-001.js"} {
+		if err := os.WriteFile(dir+"/"+name, []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mux := http.NewServeMux()
+	serveSkin(mux, dir)
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	if list := get("/skin").Body.String(); strings.TrimSpace(list) != `["back.svg","fire-002.png","fire-010.png","mask.png"]` {
+		t.Fatal(list)
+	}
+	if get("/skin/private.token").Code != 404 || get("/skin/other.svg").Code != 404 {
+		t.Fatal("unexpected file exposed")
+	}
+	w := get("/skin/back.svg")
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Security-Policy") == "" || w.Body.String() != "back.svg" {
+		t.Fatal(w)
+	}
+}
