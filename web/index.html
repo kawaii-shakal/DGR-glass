@@ -5,58 +5,82 @@
 <style>
 body{margin:0;overflow:hidden;font-family:Impact,"Arial Black",sans-serif;font-weight:900}
 svg{display:block;width:100vw;height:100vh}
-text{text-anchor:middle;paint-order:stroke;stroke-linejoin:round;stroke:#111424;stroke-width:6}
+text{text-anchor:middle;paint-order:stroke;stroke-linejoin:round;stroke:#260b25;stroke-width:6}
 #alert{opacity:0;transform-origin:240px 50px}
 #alert.show{animation:pop 4s both}
 @keyframes pop{0%,100%{opacity:0;transform:scale(.6) rotate(6deg)}10%{opacity:1;transform:scale(1.01) rotate(-2deg)}18%,88%{opacity:1;transform:rotate(-2deg)}}
+#flames{opacity:0;transform-origin:240px 320px}
+#flames.burn{animation:blaze 1.5s ease-out}
+#flames.burn .tongue{transform-box:fill-box;transform-origin:bottom;animation:flicker .21s ease-in-out 7 alternate}
+#flames.burn .right{animation-delay:-.12s}
+#flames.burn .embers{animation:rise .75s ease-out 2}
+@keyframes blaze{0%,100%{opacity:0;transform:scale(.82,.2)}12%,78%{opacity:1;transform:scale(1)}}
+@keyframes flicker{from{transform:skewX(-2deg) scaleY(.86)}to{transform:skewX(2deg) scaleY(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(44px)}28%{opacity:1}to{opacity:0;transform:translateY(-48px)}}
 </style>
 <link rel="stylesheet" href="/theme.css">
 <svg viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">
 <defs>
  <linearGradient id="glass">
-  <stop stop-color="#b6deff"/><stop offset=".12" stop-color="#426187"/>
-  <stop offset=".28" stop-color="#202b43" stop-opacity=".91"/><stop offset=".7" stop-color="#141c33" stop-opacity=".91"/>
-  <stop offset=".91" stop-color="#384d72"/><stop offset="1" stop-color="#ccefff"/>
+  <stop stop-color="#ffcaea"/><stop offset=".12" stop-color="#b35084"/>
+  <stop offset=".28" stop-color="#612044" stop-opacity=".91"/><stop offset=".7" stop-color="#380e32" stop-opacity=".91"/>
+  <stop offset=".91" stop-color="#883768"/><stop offset="1" stop-color="#ffd9ed"/>
  </linearGradient>
  <linearGradient id="amber" x2="0" y2="121" gradientUnits="userSpaceOnUse" y1="321">
-  <stop stop-color="#ffbb32"/><stop offset=".32" stop-color="#f97414"/><stop offset=".74" stop-color="#ce4116"/><stop offset="1" stop-color="#882324"/>
+  <stop stop-color="#ff88cf"/><stop offset=".32" stop-color="#ff369a"/><stop offset=".74" stop-color="#e4076c"/><stop offset="1" stop-color="#9a064e"/>
  </linearGradient>
  <linearGradient id="metal" x2="0" y2="1">
-  <stop stop-color="#fffbd6"/><stop offset=".48" stop-color="#f8c36c"/><stop offset="1" stop-color="#b57438"/>
+  <stop stop-color="#fff0f6"/><stop offset=".48" stop-color="#ffa7d1"/><stop offset="1" stop-color="#c05089"/>
  </linearGradient>
- <path id="star" d="M0 -21 Q2 -3 12 0 Q2 3 0 21 Q-2 3 -12 0 Q-2 -3 0 -21" fill="#fff8d6" stroke="#233149" stroke-width="2"/>
+ <linearGradient id="fire" x2="0" y2="1">
+  <stop stop-color="#ff178d"/><stop offset=".6" stop-color="#ff2484"/><stop offset="1" stop-color="#ff83cc"/>
+ </linearGradient>
+ <g id="flame">
+  <path d="M192 342C119 321 65 303 78 212Q84 241 110 247C60 163 139 168 87 75C151 107 118 159 175 177Q160 151 174 130C181 182 224 192 210 249Z" fill="url(#fire)" stroke="#920750" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M190 335C151 319 100 298 98 257Q111 274 128 273C89 217 133 204 119 156C144 188 126 207 161 223L183 208Z" fill="#ff9bdc"/>
+  <path d="M179 321Q128 303 131 280L150 292Q129 256 144 230L182 274Z" fill="#fff2fb"/>
+ </g>
+ <path id="star" d="M0 -21 Q2 -3 12 0 Q2 3 0 21 Q-2 3 -12 0 Q-2 -3 0 -21" fill="#fff7ff" stroke="#6c174b" stroke-width="2"/>
  <clipPath id="bowl"><path d="M134 112H346L311 314Q240 328 169 314Z"/></clipPath>
 </defs>
-<path d="M118 106L156 342Q159 361 240 361T324 342L362 106Z" fill="url(#glass)" stroke="#101525" stroke-width="10"/>
-<path d="M118 106L156 342Q159 361 240 361T324 342L362 106" fill="none" stroke="#cbebff" stroke-width="4"/>
+<g id="flames" aria-hidden="true">
+ <g class="tongue"><use href="#flame"/></g>
+ <g transform="translate(480 0) scale(-1 1)"><g class="tongue right"><use href="#flame"/></g></g>
+ <g class="embers" fill="#ffd6f2" stroke="#ff2580" stroke-width="2">
+  <path d="M65 142q-16 -8 -9 -28q19 20 9 28M423 228q-8 -19 10 -31q4 22 -10 31M375 134q-4 -15 10 -21q2 16 -10 21"/>
+  <circle cx="68" cy="188" r="4"/><circle cx="410" cy="147" r="5"/><circle cx="53" cy="263" r="3"/>
+ </g>
+</g>
+<path d="M118 106L156 342Q159 361 240 361T324 342L362 106Z" fill="url(#glass)" stroke="#290d27" stroke-width="10"/>
+<path d="M118 106L156 342Q159 361 240 361T324 342L362 106" fill="none" stroke="#ffaada" stroke-width="4"/>
 <g clip-path="url(#bowl)">
  <path id="drink" fill="url(#amber)"/>
  <g id="surface" visibility="hidden">
-  <ellipse cx="240" rx="112" ry="8" fill="#ffbc37" stroke="#ffe595" stroke-width="2"/>
-  <path d="M156 0Q190 7 234 4M280 -3L301 -2" fill="none" stroke="#fff6c6" stroke-width="3" stroke-linecap="round"/>
-  <g fill="#fff2ae" opacity=".8">
+  <ellipse cx="240" rx="112" ry="8" fill="#ff99cf" stroke="#ffd4eb" stroke-width="2"/>
+  <path d="M156 0Q190 7 234 4M280 -3L301 -2" fill="none" stroke="#fff7fa" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#ffe7ef" opacity=".8">
    <circle cx="196" cy="32" r="3"/><circle cx="205" cy="46" r="2"/><circle cx="286" cy="88" r="4"/><circle cx="281" cy="111" r="2"/>
    <animateTransform attributeName="transform" type="translate" values="0 15;0 -12;0 15" dur="4s" repeatCount="indefinite"/>
   </g>
  </g>
 </g>
 <path d="M152 129L180 135 198 317 181 313Z M312 128L327 126 299 313 293 315Z" fill="#fff" opacity=".16"/>
-<path d="M162 322Q240 344 318 322L313 342Q240 361 167 342Z" fill="#accdea" opacity=".58"/>
-<path d="M172 330L202 336 227 349 187 342Z M310 329L286 336 269 346 306 340Z" fill="#e4f9ff"/>
-<ellipse cx="240" cy="106" rx="122" ry="17" fill="#202c48" fill-opacity=".8" stroke="#101525" stroke-width="10"/>
-<ellipse cx="240" cy="106" rx="122" ry="17" fill="none" stroke="#dcf4ff" stroke-width="5"/>
-<path fill="#f8ffff" opacity=".86" d="M130 122L146 126 162 239 154 230Z M157 247L164 255 171 300 165 292Z M338 125L350 122 319 292Z"/>
-<path d="M311 171h17M308 196h15M302 221h17M300 246h14M293 271h17" stroke="#fff5ce" stroke-width="3" stroke-linecap="round"/>
+<path d="M162 322Q240 344 318 322L313 342Q240 361 167 342Z" fill="#fe99ce" opacity=".58"/>
+<path d="M172 330L202 336 227 349 187 342Z M310 329L286 336 269 346 306 340Z" fill="#ffe5f1"/>
+<ellipse cx="240" cy="106" rx="122" ry="17" fill="#661940" fill-opacity=".8" stroke="#290d27" stroke-width="10"/>
+<ellipse cx="240" cy="106" rx="122" ry="17" fill="none" stroke="#ffd9ef" stroke-width="5"/>
+<path fill="#fffaff" opacity=".86" d="M130 122L146 126 162 239 154 230Z M157 247L164 255 171 300 165 292Z M338 125L350 122 319 292Z"/>
+<path d="M311 171h17M308 196h15M302 221h17M300 246h14M293 271h17" stroke="#fff0fb" stroke-width="3" stroke-linecap="round"/>
 <use href="#star" x="139" y="116"/><use href="#star" x="366" y="177"/>
-<text id="percent" x="240" y="242" fill="#fff9e5" font-size="48">0%</text>
-<path d="M89 362H391L416 391 391 420H89L64 391Z" fill="#131a2c" stroke="#101525" stroke-width="9"/>
+<text id="percent" x="240" y="242" fill="#fff5fc" font-size="48">0%</text>
+<path d="M89 362H391L416 391 391 420H89L64 391Z" fill="#34132f" stroke="#290d27" stroke-width="9"/>
 <path d="M91 364H389L411 391 389 418H91L69 391Z" stroke="url(#metal)" stroke-width="3" fill="none"/>
 <path d="M83 391l7 -9 7 9 -7 9Z M383 391l7 -9 7 9 -7 9Z" fill="url(#metal)"/>
-<text id="amount" x="240" y="403" font-size="34" fill="#fff0c9"></text>
-<text id="queue" x="240" y="454" font-size="23" fill="#ffda8e"></text>
+<text id="amount" x="240" y="403" font-size="34" fill="#fff0f7"></text>
+<text id="queue" x="240" y="454" font-size="23" fill="#ffafd8"></text>
 <g id="alert">
- <path d="M18 23L105 25 88 9 239 18 392 9 378 24 462 20 430 49 458 81 240 76 33 86 54 57Z" fill="#d34a1a" stroke="#151624" stroke-width="6"/>
- <text id="message" x="240" y="64" font-style="italic" font-size="46" fill="#fff3ca"></text>
+ <path d="M18 23L105 25 88 9 239 18 392 9 378 24 462 20 430 49 458 81 240 76 33 86 54 57Z" fill="#d51c69" stroke="#260c26" stroke-width="6"/>
+ <text id="message" x="240" y="64" font-style="italic" font-size="46" fill="#fff4f9"></text>
 </g>
 </svg>
 <script src="overlay.js"></script>

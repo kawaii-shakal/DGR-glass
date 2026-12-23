@@ -9,9 +9,19 @@ function label(id, value, width) {
     el.setAttribute('textLength', width)
   }
 }
+function ignite() {
+  const flames = byId('flames')
+  flames.classList.remove('burn')
+  flames.getBoundingClientRect()
+  flames.classList.add('burn')
+}
 let level = 0, target = 0, frame
 function pour(fraction) {
-  if (fraction === target) return
+  if (fraction === target) {
+    if (fraction === 1 && level === 1) ignite()
+    return
+  }
+  byId('flames').classList.remove('burn')
   target = fraction
   cancelAnimationFrame(frame)
   const from = level
@@ -27,6 +37,7 @@ function pour(fraction) {
     surface.setAttribute('transform', `translate(240 ${y}) rotate(${Math.atan(tilt/110)*180/Math.PI}) scale(1 ${Math.min(1,level*12)}) translate(-240 0)`)
     byId('percent').textContent = Math.floor(100*level+1e-9)+'%'
     if (t < 1) frame = requestAnimationFrame(draw)
+    else if (fraction === 1) ignite()
   }
   frame = requestAnimationFrame(draw)
 }

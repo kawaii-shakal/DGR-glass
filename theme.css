@@ -1,15 +1,15 @@
 /* Цвет напитка от дна до верха */
-#amber stop:nth-child(1) { stop-color: #ffbb32 }
-#amber stop:nth-child(2) { stop-color: #f97414 }
-#amber stop:nth-child(3) { stop-color: #ce4116 }
-#amber stop:nth-child(4) { stop-color: #882324 }
+#amber stop:nth-child(1) { stop-color: #ff88cf }
+#amber stop:nth-child(2) { stop-color: #ff369a }
+#amber stop:nth-child(3) { stop-color: #e4076c }
+#amber stop:nth-child(4) { stop-color: #9a064e }
 /* Поверхность, блики и пузырьки */
-#surface ellipse { fill: #ffbc37; stroke: #ffe595 }
-#surface path { stroke: #fff6c6 }
-#surface g { fill: #fff2ae }
+#surface ellipse { fill: #ff99cf; stroke: #ffd4eb }
+#surface path { stroke: #fff7fa }
+#surface g { fill: #ffe7ef }
 /* Надписи и баннер */
-#percent { fill: #fff9e5 }
-#amount { fill: #fff0c9 }
-#queue { fill: #ffda8e }
-#alert path { fill: #d34a1a }
-#message { fill: #fff3ca }
+#percent { fill: #fff5fc }
+#amount { fill: #fff0f7 }
+#queue { fill: #ffafd8 }
+#alert path { fill: #d51c69 }
+#message { fill: #fff4f9 }
