@@ -1,0 +1,219 @@
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed web/*
+var pages embed.FS
+
+type Goal struct {
+	Start, Step, Balance, Done int64
+	LastID                     int64
+	Ready                      bool
+	Shows                      []Show
+}
+
+type Show struct{ Cap, Shots, Until int64 }
+
+func (g *Goal) expire(now int64) {
+	for len(g.Shows) > 0 && g.Shows[0].Until <= now {
+		g.Shows = g.Shows[1:]
+	}
+}
+
+func (g *Goal) add(value, now int64) error {
+	if value <= 0 {
+		return errors.New("Проверьте сумму доната")
+	}
+	g.Balance += value
+	before := g.Done
+	cap := g.cap()
+	for g.Balance >= g.cap() {
+		g.Balance -= g.cap()
+		g.Done++
+	}
+	g.expire(now)
+	if g.Done > before {
+		if n := len(g.Shows); n > 0 {
+			now = g.Shows[n-1].Until
+		}
+		g.Shows = append(g.Shows, Show{cap, g.Done - before, now + 5000})
+	}
+	return nil
+}
+
+func (g Goal) cap() int64 { return g.Start + g.Done*g.Step }
+
+var money = regexp.MustCompile(`^[0-9]{1,9}([.,][0-9]{1,2})?$`)
+
+func cents(s string) int64 {
+	if !money.MatchString(s) {
+		return -1
+	}
+	whole, frac, _ := strings.Cut(strings.ReplaceAll(s, ",", "."), ".")
+	a, _ := strconv.ParseInt(whole, 10, 64)
+	b, _ := strconv.ParseInt((frac + "00")[:2], 10, 64)
+	return a*100 + b
+}
+
+func (g *Goal) change(action string, r *http.Request) error {
+	switch action {
+	case "/donate":
+		return g.add(cents(r.PostFormValue("amount")), time.Now().UnixMilli())
+	case "/reset":
+		start, step := cents(r.PostFormValue("start")), cents(r.PostFormValue("step"))
+		if start < 1 || step < 1 {
+			return errors.New("Цель и шаг должны быть положительными")
+		}
+		*g = Goal{Start: start, Step: step, LastID: g.LastID, Ready: g.Ready}
+	default:
+		return errors.New("Неизвестная команда")
+	}
+	return nil
+}
+
+func save(path string, g Goal) error {
+	data, err := json.Marshal(g)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(path+".tmp", data, 0600); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
+}
+
+func handler(path string, g Goal) http.Handler {
+	var mu sync.Mutex
+	status := "DonationAlerts не подключён"
+	tokenPath := path + ".token"
+	raw, _ := os.ReadFile(tokenPath)
+	token := string(raw)
+	go func() {
+		for {
+			mu.Lock()
+			key, last, ready := token, g.LastID, g.Ready
+			mu.Unlock()
+			if key != "" {
+				items, err := donations(key, last, ready)
+				mu.Lock()
+				if key == token {
+					next := g
+					if err == nil {
+						err = next.apply(items)
+					}
+					if err == nil && (!ready || next.LastID != last) {
+						err = save(path, next)
+					}
+					if err != nil {
+						status = "Ошибка DonationAlerts: " + err.Error()
+					} else {
+						g = next
+						status = "DonationAlerts · подключён · RUB"
+					}
+				}
+				mu.Unlock()
+			}
+			time.Sleep(5 * time.Second)
+		}
+	}()
+	mux := http.NewServeMux()
+	mux.Handle("GET /", http.FileServerFS(pages))
+	exe, _ := os.Executable()
+	mux.HandleFunc("GET /theme.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		data, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "theme.css"))
+		if err != nil && !os.IsNotExist(err) {
+			http.Error(w, "Cannot read theme.css", 500)
+			return
+		}
+		w.Write(data)
+	})
+	mux.HandleFunc("GET /state", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		g.expire(time.Now().UnixMilli())
+		json.NewEncoder(w).Encode(struct {
+			Goal
+			Status string
+		}{g, status})
+	})
+	mux.HandleFunc("POST /", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 8192)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Ошибка формы", 400)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/token" {
+			key := r.PostFormValue("token")
+			if key == "" || os.WriteFile(tokenPath, []byte(key), 0600) != nil {
+				http.Error(w, "Ошибка сохранения токена", 400)
+				return
+			}
+			token = key
+			status = "Подключение…"
+			w.WriteHeader(204)
+			return
+		}
+		next := g
+		if err := next.change(r.URL.Path, r); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		if err := save(path, next); err != nil {
+			log.Print(err)
+			http.Error(w, "Не удалось сохранить прогресс", 500)
+			return
+		}
+		g = next
+		w.WriteHeader(204)
+	})
+	safe := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != "127.0.0.1:18767" {
+			http.Error(w, "Invalid host", 403)
+			return
+		}
+		safe.ServeHTTP(w, r)
+	})
+}
+
+func main() {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	path := filepath.Join(dir, "dgr-glass.json")
+	g := Goal{Start: 10000, Step: 1000}
+	data, err := os.ReadFile(path)
+	if err == nil {
+		g = Goal{}
+		if json.Unmarshal(data, &g) != nil || g.Start <= 0 || g.Step <= 0 || g.Done < 0 || g.Balance < 0 || g.Balance >= g.cap() {
+			log.Fatal("Ошибка данных в ", path)
+		}
+	} else if !os.IsNotExist(err) {
+		log.Fatal(err)
+	} else if err := save(path, g); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("OBS     http://127.0.0.1:18767/web/\nПанель  http://127.0.0.1:18767/web/panel.html\nДанные ", path)
+	log.Fatal(http.ListenAndServe("127.0.0.1:18767", handler(path, g)))
+}

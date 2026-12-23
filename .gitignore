@@ -1,0 +1,7 @@
+/DGR-Glass.exe
+/DGR-Glass-Windows.zip
+/dgrglass
+*.bundle
+*.token
+.env
+dgr-glass.json*
