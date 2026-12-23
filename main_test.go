@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/coder/websocket"
 )
 
 func TestProgress(t *testing.T) {
@@ -26,16 +31,47 @@ func TestProgress(t *testing.T) {
 	}
 }
 
-func TestDonationAlerts(t *testing.T) {
-	g := Goal{Start: 10000, Step: 1000}
-	var items []Donation
-	err := json.Unmarshal([]byte(`[{"id":1,"name":"donation","amount":500,"currency":"RUB"},{"id":2,"name":"donation","amount":40,"currency":"RUB"},{"id":3,"name":"donation","amount":300,"currency":"RUB"},{"id":4,"name":"donation","amount":100,"currency":"USD"},{"id":5,"name":"donation","amount":120,"currency":"RUB"}]`), &items)
-	if err != nil {
-		t.Fatal(err)
+func TestWidgetToken(t *testing.T) {
+	for input, want := range map[string]string{
+		" secret_1-2 ": "secret_1-2",
+		"https://www.donationalerts.com/widget/alerts?group_id=1&token=key1": "key1",
+		"https://donationalerts.ru/widget/alerts/?token=key2":                "key2",
+		"https://other.example/widget/alerts?token=key":                      "",
+		"https://donationalerts.com/widget/alerts":                           "",
+		"invalid token": "",
+		"":              "",
+	} {
+		if got := widgetToken(input); got != want {
+			t.Errorf("%s: got %q", input, got)
+		}
 	}
-	for _, batch := range [][]Donation{items[:1], items, items} {
-		if err := g.apply(batch); err != nil {
-			t.Fatal(err)
+}
+
+func TestDonationAlerts(t *testing.T) {
+	g := Goal{Start: 10000, Step: 1000, LastID: 1}
+	for _, packet := range []string{
+		`["donation",{"id":1,"amount":500,"currency":"RUB"}]`,
+		`["donation",{"id":"0","amount":"100","currency":"RUB"}]`,
+		`["donation",{"id":2,"_is_test_alert":"1","amount":100,"currency":"RUB"}]`,
+		`["donation",{"id":2,"is_test_alert":true,"amount":100,"currency":"RUB"}]`,
+		`["donation",{"id":2,"alert_type":2,"amount":100,"currency":"RUB"}]`,
+		`["donation",{"id":2,"amount":100,"currency":"USD"}]`,
+		`["donation",{"id":2,"amount":100,"currency":"RUB","is_shown":1}]`,
+		`["donation",{"id":2,"amount":-100,"currency":"RUB"}]`,
+		`["other",{"id":2,"amount":100,"currency":"RUB"}]`,
+		`["donation", "bad JSON"]`,
+	} {
+		if _, changed := g.apply([]byte(packet)); changed || g.Balance != 0 || g.Done != 0 || g.LastID != 1 {
+			t.Fatal(packet, g)
+		}
+	}
+	for _, packet := range []string{
+		`["donation",{"id":"3","alert_type":"1","amount":"40,00","currency":"RUB"}]`,
+		`["donation","{\"id\":2,\"amount\":300,\"currency\":\"RUB\"}"]`,
+		`["donation",{"id":5,"amount":120,"currency":"RUB"}]`,
+	} {
+		if _, changed := g.apply([]byte(packet)); !changed {
+			t.Fatal(packet, g)
 		}
 	}
 	if g.Done != 4 || g.Balance != 0 || g.LastID != 5 || len(g.Shows) != 2 || g.Shows[0].Shots != 3 || g.Shows[1].Cap != 13000 {
@@ -53,6 +89,17 @@ func TestDonationAlerts(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if g.change("/reset", req) != nil || g.LastID != 5 || g.Done != 0 || g.cap() != 5000 || g.Step != 500 {
 		t.Fatal(g)
+	}
+	data, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored Goal
+	if err := json.Unmarshal(data, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if _, changed := restored.apply([]byte(`["donation",{"id":3,"amount":40,"currency":"RUB"}]`)); changed {
+		t.Fatal("donation counted again after reset and restart")
 	}
 }
 
@@ -84,7 +131,7 @@ func TestLocalWidget(t *testing.T) {
 
 func TestSettingsPreserveProgress(t *testing.T) {
 	path := t.TempDir() + "/goal.json"
-	h := handler(path, Goal{Start: 10000, Step: 1000, Done: 1, Balance: 4000, Ready: true, LastID: 123})
+	h := handler(path, Goal{Start: 10000, Step: 1000, Done: 1, Balance: 4000, LastID: 123})
 	for _, tc := range []struct {
 		body string
 		code int
@@ -106,10 +153,47 @@ func TestSettingsPreserveProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	var g Goal
-	if json.Unmarshal(data, &g) != nil || g.cap() != 17550 || g.Balance != 4000 || g.Done != 1 || !g.Ready || g.LastID != 123 {
+	if json.Unmarshal(data, &g) != nil || g.cap() != 17550 || g.Balance != 4000 || g.Done != 1 || g.LastID != 123 {
 		t.Fatal(string(data))
 	}
 	if g.add(13550, 0) != nil || g.cap() != 20100 || g.Balance != 0 {
+		t.Fatal(g)
+	}
+}
+
+func TestSocket(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.CloseNow()
+		write := func(packet string) {
+			if err := conn.Write(ctx, websocket.MessageText, []byte(packet)); err != nil {
+				t.Error(err)
+			}
+		}
+		expect := func(want string) {
+			_, data, err := conn.Read(ctx)
+			if err != nil || string(data) != want {
+				t.Errorf("expected %q, got %q (%v)", want, data, err)
+			}
+		}
+		write(`0{"pingInterval":1000,"pingTimeout":2000}`)
+		write("40")
+		expect(`42["add-user",{"token":"test-token"}]`)
+		expect("2")
+		write("3")
+		write(`42["donation",{"id":7,"amount":350,"currency":"RUB"}]`)
+		write("41")
+	}))
+	defer server.Close()
+	g := Goal{Start: 10000, Step: 1000}
+	listen(ctx, server.URL, "test-token", func(bool) {}, func(packet []byte) { g.apply(packet) })
+	if g.Done != 3 || g.Balance != 2000 || g.LastID != 7 {
 		t.Fatal(g)
 	}
 }

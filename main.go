@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -22,7 +23,7 @@ var pages embed.FS
 type Goal struct {
 	Start, Step, Balance, Done int64
 	LastID                     int64
-	Ready                      bool
+	RecentIDs                  []int64
 	Shows                      []Show
 }
 
@@ -79,7 +80,7 @@ func (g *Goal) change(action string, r *http.Request) error {
 			return errors.New("Цель и шаг должны быть положительными")
 		}
 		if action == "/reset" {
-			*g = Goal{Start: start, Step: step, LastID: g.LastID, Ready: g.Ready}
+			*g = Goal{Start: start, Step: step, LastID: g.LastID, RecentIDs: g.RecentIDs}
 			return nil
 		}
 		g.expire(time.Now().UnixMilli())
@@ -101,7 +102,12 @@ func save(path string, g Goal) error {
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile(path+".tmp", data, 0600); err != nil {
+	return writeFile(path, data)
+}
+
+func writeFile(path string, data []byte) error {
+	defer os.Remove(path + ".tmp")
+	if err := os.WriteFile(path+".tmp", data, 0600); err != nil {
 		return err
 	}
 	return os.Rename(path+".tmp", path)
@@ -109,38 +115,75 @@ func save(path string, g Goal) error {
 
 func handler(path string, g Goal) http.Handler {
 	var mu sync.Mutex
-	status := "DonationAlerts не подключён"
-	tokenPath := path + ".token"
-	raw, _ := os.ReadFile(tokenPath)
-	token := string(raw)
-	go func() {
-		for {
-			mu.Lock()
-			key, last, ready := token, g.LastID, g.Ready
-			mu.Unlock()
-			if key != "" {
-				items, err := donations(key, last, ready)
-				mu.Lock()
-				if key == token {
-					next := g
-					if err == nil {
-						err = next.apply(items)
-					}
-					if err == nil && (!ready || next.LastID != last) {
-						err = save(path, next)
-					}
-					if err != nil {
-						status = "Ошибка DonationAlerts: " + err.Error()
-					} else {
-						g = next
-						status = "DonationAlerts · подключён · RUB"
-					}
-				}
-				mu.Unlock()
-			}
-			time.Sleep(5 * time.Second)
+	const disconnected = "DonationAlerts не подключён"
+	status := disconnected
+	tokenPath := path + ".widget.token"
+	var stop context.CancelFunc
+	connect := func(key string) {
+		if stop != nil {
+			stop()
+			stop = nil
 		}
-	}()
+		if key == "" {
+			status = disconnected
+			return
+		}
+		status = "Подключение к DonationAlerts…"
+		ctx, cancel := context.WithCancel(context.Background())
+		stop = cancel
+		active := 0
+		online := func(up bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			if ctx.Err() != nil {
+				return
+			}
+			if up {
+				active++
+				if active == 1 {
+					status = "DonationAlerts · ожидаем алерт для проверки токена"
+				}
+			} else {
+				active--
+				if active == 0 {
+					status = "Связь потеряна · переподключение…"
+				}
+			}
+		}
+		event := func(data []byte) {
+			mu.Lock()
+			defer mu.Unlock()
+			if ctx.Err() != nil {
+				return
+			}
+			next := g
+			message, changed := next.apply(data)
+			if changed {
+				if err := save(path, next); err != nil {
+					log.Print(err)
+					status = "Не удалось сохранить донат · проверьте сумму вручную"
+					return
+				}
+				g = next
+			}
+			if message != "" {
+				status = "DonationAlerts · " + message
+			}
+		}
+		for i := 1; i <= 12; i++ {
+			endpoint := fmt.Sprintf("wss://socket%d.donationalerts.com/socket.io/?EIO=3&transport=websocket", i)
+			go watch(ctx, endpoint, key, online, event)
+		}
+	}
+	if raw, err := os.ReadFile(tokenPath); err == nil {
+		if key := widgetToken(string(raw)); key != "" {
+			connect(key)
+		} else {
+			status = "Проверьте токен виджета"
+		}
+	} else if !os.IsNotExist(err) {
+		status = "Ошибка чтения токена виджета"
+	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(pages))
 	exe, _ := os.Executable()
@@ -173,14 +216,26 @@ func handler(path string, g Goal) http.Handler {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if r.URL.Path == "/token" {
-			key := r.PostFormValue("token")
-			if key == "" || os.WriteFile(tokenPath, []byte(key), 0600) != nil {
-				http.Error(w, "Ошибка сохранения токена", 400)
+		switch r.URL.Path {
+		case "/widget":
+			key := widgetToken(r.PostFormValue("token"))
+			if key == "" {
+				http.Error(w, "Введите токен или ссылку на виджет оповещений DonationAlerts", 400)
 				return
 			}
-			token = key
-			status = "Подключение…"
+			if err := writeFile(tokenPath, []byte(key)); err != nil {
+				http.Error(w, "Ошибка сохранения токена", 500)
+				return
+			}
+			connect(key)
+			w.WriteHeader(204)
+			return
+		case "/disconnect":
+			if err := os.Remove(tokenPath); err != nil && !os.IsNotExist(err) {
+				http.Error(w, "Ошибка удаления токена", 500)
+				return
+			}
+			connect("")
 			w.WriteHeader(204)
 			return
 		}

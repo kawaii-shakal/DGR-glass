@@ -18,7 +18,7 @@ output,#result{color:#ffc383}
 #err{color:#ffa1bd}
 </style>
 <iframe src="./" title="Предпросмотр"></iframe>
-<div id="status"></div>
+<div id="status" role="status"></div>
 <div id="err" role="alert"></div>
 <form action="/settings">
 <strong>Настройки рюмки</strong>
@@ -29,9 +29,12 @@ output,#result{color:#ffc383}
 <button formaction="/reset">Начать заново</button>
 <div id="result" role="status"></div>
 </form>
-<form id="login">
-<label>DonationAlerts · Client ID<input required name="client" pattern="[0-9]+"></label>
+<form action="/widget" method="post">
+<strong>DonationAlerts</strong>
+<label>Секретный токен или ссылка на алерты<input type="password" required name="token" autocomplete="off" maxlength="4096"></label>
 <button>Подключить DonationAlerts</button>
+<button formaction="/disconnect" formnovalidate>Отключить и удалить токен</button>
+<small>Отправьте тестовый алерт в DonationAlerts для проверки связи. Он не изменит сумму.</small>
 </form>
 <form action="/donate">
 <label>Донат вручную, ₽<input required name="amount" inputmode="decimal" placeholder="350"></label>

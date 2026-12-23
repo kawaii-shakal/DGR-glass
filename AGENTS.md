@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-DGR Glass is a local OBS donation widget. The root Go package contains goal calculations, persistence, and HTTP handlers in `main.go`. DonationAlerts polling and duplicate detection live in `da.go`.
+DGR Glass is a local OBS donation widget. The root Go package contains goal calculations, persistence, and HTTP handlers in `main.go`. DonationAlerts widget events and duplicate detection live in `da.go`.
 
 Go embeds `web/` at build time. The OBS overlay uses `index.html` and `overlay.js`. The control panel uses `panel.html` and `panel.js`. Keep README screenshots in `preview.png` and `docs/`.
 
@@ -31,4 +31,4 @@ Check exact targets, carryover, and duplicate donations when changing goal logic
 
 Use short, action-oriented subjects. Recent commits mostly use Russian, such as “Добавить настройку цены и шага рюмки”. Describe the change, list tests run, link related issues when applicable, and include screenshots for visual changes.
 
-Never commit local progress files or the plaintext OAuth token in `dgr-glass.json.token`.
+Never commit local progress files or secrets in `dgr-glass.json*.token`.
