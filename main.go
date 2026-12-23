@@ -73,12 +73,23 @@ func (g *Goal) change(action string, r *http.Request) error {
 	switch action {
 	case "/donate":
 		return g.add(cents(r.PostFormValue("amount")), time.Now().UnixMilli())
-	case "/reset":
+	case "/reset", "/settings":
 		start, step := cents(r.PostFormValue("start")), cents(r.PostFormValue("step"))
 		if start < 1 || step < 1 {
 			return errors.New("Цель и шаг должны быть положительными")
 		}
-		*g = Goal{Start: start, Step: step, LastID: g.LastID, Ready: g.Ready}
+		if action == "/reset" {
+			*g = Goal{Start: start, Step: step, LastID: g.LastID, Ready: g.Ready}
+			return nil
+		}
+		g.expire(time.Now().UnixMilli())
+		if len(g.Shows) > 0 {
+			return errors.New("Дождитесь окончания анимации и сохраните ещё раз")
+		}
+		if start+g.Done*step <= g.Balance {
+			return errors.New("Новая цена текущей рюмки должна быть выше уже собранной суммы")
+		}
+		g.Start, g.Step = start, step
 	default:
 		return errors.New("Неизвестная команда")
 	}

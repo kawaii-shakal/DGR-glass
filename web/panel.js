@@ -1,6 +1,6 @@
 const errorBox = document.querySelector('#err')
 const login = document.querySelector('#login')
-const resetForm = document.querySelector('[action="/reset"]')
+const settings = document.querySelector('[action="/settings"]')
 const redirect = location.origin + location.pathname
 login.onsubmit = event => {
   event.preventDefault()
@@ -28,14 +28,30 @@ if (location.hash) {
     post('/token',new URLSearchParams({token:params.get('access_token')}))
   } else errorBox.textContent = 'Авторизация не подтверждена'
 }
+const result = document.querySelector('#result')
+settings.oninput = () => {
+  result.textContent = ''
+  const [start, step] = ['start','step'].map(name => {
+    const raw = settings.elements[name].value
+    return /^[0-9]{1,9}([.,][0-9]{1,2})?$/.test(raw) ? Math.round(Number(raw.replace(',','.'))*100) : 0
+  })
+  document.querySelector('#prices').textContent = start && step
+    ? [start,start+step,start+2*step].map(n => (n/100).toLocaleString('ru-RU')+' ₽').join(' → ')
+    : 'Введите положительные суммы с точностью до копейки'
+}
 for (const form of document.querySelectorAll('form[action]')) {
   form.onsubmit = async event => {
     event.preventDefault()
-    if (form===resetForm && !confirm('Сбросить весь прогресс и начать с первой рюмки?')) return
-    const button = form.querySelector('button')
-    button.disabled = true
-    if (await post(form.action,new URLSearchParams(new FormData(form))) && form!==resetForm) form.reset()
-    button.disabled = false
+    const reset = event.submitter?.hasAttribute('formaction')
+    if (reset && !confirm('Сбросить весь прогресс и начать с первой рюмки?')) return
+    result.textContent = ''
+    const data = new URLSearchParams(new FormData(form))
+    for (const el of form.querySelectorAll('button,input')) el.disabled = true
+    if (await post(reset ? '/reset' : form.action,data)) {
+      if (form===settings) result.textContent = reset ? 'Начали с первой рюмки' : 'Настройки сохранены'
+      else form.reset()
+    }
+    for (const el of form.querySelectorAll('button,input')) el.disabled = false
   }
 }
 let init = true
@@ -45,8 +61,9 @@ async function refresh() {
     const g = await (await fetch('/state')).json()
     status.textContent = g.Status
     if (init) {
-      resetForm.elements.start.value = g.Start/100
-      resetForm.elements.step.value = g.Step/100
+      settings.elements.start.value = g.Start/100
+      settings.elements.step.value = g.Step/100
+      settings.oninput()
       init = false
     }
   } catch { status.textContent = 'Нет связи с локальным сервером' }

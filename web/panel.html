@@ -12,11 +12,23 @@ input,button{width:100%;border:1px solid #825068;border-radius:8px;color:inherit
 button{font-weight:700;background:#b8134a;cursor:pointer}
 button:hover{background:#d01b56}
 #status{color:#ffc383;text-align:center}
+strong,output,label{display:block;margin-bottom:6px}
+[formaction]{background:transparent}
+output,#result{color:#ffc383}
 #err{color:#ffa1bd}
 </style>
 <iframe src="./" title="Предпросмотр"></iframe>
 <div id="status"></div>
 <div id="err" role="alert"></div>
+<form action="/settings">
+<strong>Настройки рюмки</strong>
+<label>Цена первой рюмки, ₽<input required name="start" inputmode="decimal"></label>
+<label>Шаг после каждой рюмки, ₽<input required name="step" inputmode="decimal"></label>
+<output id="prices"></output>
+<button>Сохранить без сброса</button>
+<button formaction="/reset">Начать заново</button>
+<div id="result" role="status"></div>
+</form>
 <form id="login">
 <label>DonationAlerts · Client ID<input required name="client" pattern="[0-9]+"></label>
 <button>Подключить DonationAlerts</button>
@@ -24,11 +36,6 @@ button:hover{background:#d01b56}
 <form action="/donate">
 <label>Донат вручную, ₽<input required name="amount" inputmode="decimal" placeholder="350"></label>
 <button>Зачислить в текущую цель</button>
-</form>
-<form action="/reset">
-<label>Первая цель, ₽<input required name="start" inputmode="decimal"></label>
-<label>Шаг, ₽<input required name="step" inputmode="decimal"></label>
-<button>Сбросить и начать заново</button>
 </form>
 <script src="panel.js"></script>
 </html>

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 )
@@ -78,5 +79,37 @@ func TestLocalWidget(t *testing.T) {
 				t.Fatal(w.Body)
 			}
 		}
+	}
+}
+
+func TestSettingsPreserveProgress(t *testing.T) {
+	path := t.TempDir() + "/goal.json"
+	h := handler(path, Goal{Start: 10000, Step: 1000, Done: 1, Balance: 4000, Ready: true, LastID: 123})
+	for _, tc := range []struct {
+		body string
+		code int
+	}{
+		{"start=150&step=25,50", 204},
+		{"start=30&step=10", 400},
+		{"start=10&step=0", 400},
+	} {
+		req := httptest.NewRequest("POST", "http://127.0.0.1:18767/settings", strings.NewReader(tc.body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != tc.code {
+			t.Fatal(tc, w.Code)
+		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g Goal
+	if json.Unmarshal(data, &g) != nil || g.cap() != 17550 || g.Balance != 4000 || g.Done != 1 || !g.Ready || g.LastID != 123 {
+		t.Fatal(string(data))
+	}
+	if g.add(13550, 0) != nil || g.cap() != 20100 || g.Balance != 0 {
+		t.Fatal(g)
 	}
 }
